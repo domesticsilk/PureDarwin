@@ -1,0 +1,51 @@
+
+name: Build PureDarwin Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Argon Wayland Desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout PureDarwin
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+
+      - name: Build Desktop Image
+        run: |
+          nix build .#image-wayland \
+            --print-build-logs \
+            --out-link result
+
+      - name: Prepare Artifact
+        run: |
+          mkdir -p artifact
+          cp -aL result artifact/
+          echo "Build output:"
+          ls -lahR artifact
+
+      - name: Upload Desktop Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: PureDarwin-Argon-Wayland-x86_64
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 14
